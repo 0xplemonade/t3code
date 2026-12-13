@@ -40,10 +40,18 @@ const Command = requireOptionalNativeModule("T3CommandText")
   : null;
 
 export const NativeCommandText = Command
-  ? function NativeCommandText({ lines }: { readonly lines: HighlightedLines }) {
+  ? function NativeCommandText({
+      lines,
+      muted,
+    }: {
+      readonly lines: HighlightedLines;
+      readonly muted?: boolean;
+    }) {
       const { monoFontFamily, themeVariables } = useAppearancePreferences();
       const { fontSize } = useScaledTextRole("caption");
-      const foreground = processColor(themeVariables["--color-foreground"]);
+      const foreground = processColor(
+        themeVariables[muted ? "--color-foreground-muted" : "--color-foreground"],
+      );
       const command = useMemo(
         () => ({
           ...commandText(lines),

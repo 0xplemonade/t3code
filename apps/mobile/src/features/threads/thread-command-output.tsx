@@ -1,11 +1,16 @@
 import { T, useGT } from "gt-react-native";
 import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
-import { TERMINAL_PALETTES, terminalOutputSpans } from "@t3tools/shared/terminalOutput";
+import {
+  TERMINAL_PALETTES,
+  terminalOutputSpans,
+  type TerminalSpan,
+} from "@t3tools/shared/terminalOutput";
 import type React from "react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { NativeCommandText } from "../../native/NativeCommandText";
 import { useServerConfigs } from "../../state/entities";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -77,20 +82,48 @@ export function ThreadCommandOutput(props: {
             <T>Earlier output not shown</T>
           </Text>
         ) : null}
-        <Text selectable className="font-mono text-2xs leading-normal text-foreground-muted">
-          {spans.map((span, index) =>
-            span.style === null ? (
-              span.text
-            ) : (
-              // Spans are rebuilt from scratch on every update and never reorder.
-              // oxlint-disable-next-line react/no-array-index-key
-              <Text key={index} style={span.style}>
-                {span.text}
-              </Text>
-            ),
-          )}
-        </Text>
+        <OutputText key={props.itemId} spans={spans} running={data?.running === true} />
       </ScrollView>
     </View>
+  );
+}
+
+function OutputText({
+  spans,
+  running,
+}: {
+  readonly spans: readonly TerminalSpan[];
+  readonly running: boolean;
+}) {
+  // Switching views as a command finishes would reset the reader's selection and scroll position.
+  const [openedLive] = useState(running);
+  const lines = useMemo(() => {
+    if (!NativeCommandText || openedLive || spans.length <= 256) return null;
+    // The native view draws foreground colors only. Keep other terminal styles in Text.
+    if (spans.some(({ style }) => style && Object.keys(style).some((key) => key !== "color")))
+      return null;
+    return [
+      spans.map(({ text, style }) => ({
+        content: text,
+        color: style?.color ?? null,
+        fontStyle: null,
+      })),
+    ];
+  }, [openedLive, spans]);
+  if (NativeCommandText && lines) return <NativeCommandText muted lines={lines} />;
+  return (
+    <Text selectable className="font-mono text-2xs leading-normal text-foreground-muted">
+      {spans.map((span, index) =>
+        span.style === null ? (
+          span.text
+        ) : (
+          // Spans are rebuilt from scratch on every update and never reorder.
+          // oxlint-disable-next-line react/no-array-index-key
+          <Text key={index} style={span.style}>
+            {span.text}
+          </Text>
+        ),
+      )}
+    </Text>
   );
 }
