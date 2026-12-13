@@ -485,6 +485,8 @@ export interface ThreadFeedProps {
   readonly anchorMessageId: MessageId | null;
   /** A message to scroll to once it is in the feed; see `onJumpedToMessage`. */
   readonly jumpToMessageId?: MessageId | null;
+  /** While older history loads there is no scroll target yet, but previewing the latest turn would show the wrong conversation position. */
+  readonly jumpPending?: boolean;
   readonly onJumpedToMessage?: () => void;
   /** Opens the feed at this row instead of its end, when the first render holds the row. */
   readonly resumePosition?: ThreadWorkGroupScrollPosition;
@@ -3271,10 +3273,10 @@ function OpeningMessages({ rows }: { readonly rows: ReadonlyArray<GroupedThreadF
     if (!message.projectedItem || isThreadMoveMessage(message) || isCompactionCommandFeedEntry(row))
       break;
     const { text, attribution } = resolveUserMessagePresentation(message);
-    // Let the real row handle file cards, attributed prompts and embedded directives.
+    // A plain preview would expose markup or lose the sender that the full row shows.
     if (attribution !== null || message.context || message.attachments.length) break;
     const preview = text.slice(0, 800).trim();
-    if (!preview || /<[a-z!/]|\]\(|^::/imu.test(preview)) break;
+    if (!preview || /<[a-z!/]|\]\(|^::|^[ \t]*(?:`{3,}[^`\r\n]*$|~{3,})/imu.test(preview)) break;
     const user = message.role === "user";
     messages.unshift(
       <Text
@@ -5311,6 +5313,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         !props.anchorMessageId &&
         !resumeScroll &&
         !props.jumpToMessageId &&
+        !props.jumpPending &&
         props.contentPresentation.kind === "ready" ? (
           <View
             pointerEvents="none"

@@ -1742,6 +1742,7 @@ function ThreadDetailBody(
                     anchorMessageId={anchorMessageId}
                     resumePosition={resumePosition}
                     jumpToMessageId={jumpMessageLoaded ? jumpMessageId : null}
+                    jumpPending={jumpMessageId !== null && !jumpMessageLoaded}
                     onJumpedToMessage={() => finishThreadMessageJump(selectedThreadKey)}
                     contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
                     keyboardOffset={composerKeyboardOffset}
